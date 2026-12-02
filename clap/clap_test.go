@@ -498,3 +498,128 @@ func TestUnsettableField(t *testing.T) {
 	cfg.aString = "" // use field
 	t.Logf("t: %v\n", results)
 }
+
+func TestIgnoredUnknownTrailingNonFlags(t *testing.T) {
+	t.Parallel()
+	type config struct {
+		ExampleValue string `clap:"--sad"`
+	}
+	cfg := &config{}
+	var err error
+	var results *clap.Results
+	if results, err = clap.Parse([]string{
+		"--sad", "shouldNotShow", "--shouldShow1", "shouldShow2", "--shouldShow3", "shouldShow4",
+	}, cfg); err != nil {
+		t.Errorf("parsing error: %s", err)
+	}
+	t.Logf("t: %v\n", results)
+	if cfg.ExampleValue != "shouldNotShow" {
+		t.Errorf("wanted: '%v', got '%v'", "shouldNotShow", cfg.ExampleValue)
+	}
+	wanted := []string{"--shouldShow1", "shouldShow2", "--shouldShow3", "shouldShow4"}
+	if !reflect.DeepEqual(results.Ignored, wanted) {
+		t.Errorf("wanted: '%v', got '%v'", wanted, results.Ignored)
+	}
+	for _, arg := range results.Ignored {
+		if arg == "--sad" || arg == "shouldNotShow" {
+			t.Errorf("known flag value in Ignored: '%v'", results.Ignored)
+		}
+	}
+	if results.HasErrors() || !results.HasWarnings() {
+		t.Errorf("wrong error number / type")
+	}
+
+	cfg = &config{}
+	if results, err = clap.Parse([]string{
+		"--sad", "shouldNotShow", "--shouldShow1", "shouldShow2",
+	}, cfg); err != nil {
+		t.Errorf("parsing error: %s", err)
+	}
+	t.Logf("t: %v\n", results)
+	if cfg.ExampleValue != "shouldNotShow" {
+		t.Errorf("wanted: '%v', got '%v'", "shouldNotShow", cfg.ExampleValue)
+	}
+	wanted = []string{"--shouldShow1", "shouldShow2"}
+	if !reflect.DeepEqual(results.Ignored, wanted) {
+		t.Errorf("wanted: '%v', got '%v'", wanted, results.Ignored)
+	}
+	for _, arg := range results.Ignored {
+		if arg == "--sad" || arg == "shouldNotShow" {
+			t.Errorf("known flag value in Ignored: '%v'", results.Ignored)
+		}
+	}
+	if results.HasErrors() || !results.HasWarnings() {
+		t.Errorf("wrong error number / type")
+	}
+}
+
+func TestTrailingFieldKeepsTrailingValues(t *testing.T) {
+	t.Parallel()
+	type config struct {
+		ExampleValue string   `clap:"--sad"`
+		Rest         []string `clap:"trailing"`
+	}
+	cfg := &config{}
+	var err error
+	var results *clap.Results
+	if results, err = clap.Parse([]string{
+		"--sad", "shouldNotShow", "trail1", "trail2",
+	}, cfg); err != nil {
+		t.Errorf("parsing error: %s", err)
+	}
+	t.Logf("t: %v\n", results)
+	wanted := &config{ExampleValue: "shouldNotShow", Rest: []string{"trail1", "trail2"}}
+	if !reflect.DeepEqual(cfg, wanted) {
+		t.Errorf("wanted: '%v', got '%v'", wanted, cfg)
+	}
+	if len(results.Ignored) != 0 {
+		t.Errorf("wanted: '%v', got '%v'", []string{}, results.Ignored)
+	}
+	for _, arg := range results.Ignored {
+		if arg == "--sad" || arg == "shouldNotShow" {
+			t.Errorf("known flag value in Ignored: '%v'", results.Ignored)
+		}
+	}
+
+	cfg = &config{}
+	if results, err = clap.Parse([]string{
+		"--sad", "shouldNotShow", "--shouldShow1", "shouldShow2", "--shouldShow3", "shouldShow4",
+	}, cfg); err != nil {
+		t.Errorf("parsing error: %s", err)
+	}
+	t.Logf("t: %v\n", results)
+	wanted = &config{ExampleValue: "shouldNotShow", Rest: []string{"shouldShow4"}}
+	if !reflect.DeepEqual(cfg, wanted) {
+		t.Errorf("wanted: '%v', got '%v'", wanted, cfg)
+	}
+	ignored := []string{"--shouldShow1", "shouldShow2", "--shouldShow3"}
+	if !reflect.DeepEqual(results.Ignored, ignored) {
+		t.Errorf("wanted: '%v', got '%v'", ignored, results.Ignored)
+	}
+	for _, arg := range results.Ignored {
+		if arg == "--sad" || arg == "shouldNotShow" {
+			t.Errorf("known flag value in Ignored: '%v'", results.Ignored)
+		}
+	}
+
+	cfg = &config{}
+	if results, err = clap.Parse([]string{
+		"--sad", "shouldNotShow", "--shouldShow1", "shouldShow2",
+	}, cfg); err != nil {
+		t.Errorf("parsing error: %s", err)
+	}
+	t.Logf("t: %v\n", results)
+	wanted = &config{ExampleValue: "shouldNotShow", Rest: []string{"shouldShow2"}}
+	if !reflect.DeepEqual(cfg, wanted) {
+		t.Errorf("wanted: '%v', got '%v'", wanted, cfg)
+	}
+	ignored = []string{"--shouldShow1"}
+	if !reflect.DeepEqual(results.Ignored, ignored) {
+		t.Errorf("wanted: '%v', got '%v'", ignored, results.Ignored)
+	}
+	for _, arg := range results.Ignored {
+		if arg == "--sad" || arg == "shouldNotShow" {
+			t.Errorf("known flag value in Ignored: '%v'", results.Ignored)
+		}
+	}
+}

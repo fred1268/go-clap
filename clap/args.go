@@ -103,6 +103,9 @@ func argsToFields(args []string, fieldDescs map[string]*fieldDescription, cfg an
 						desc.Args = append(desc.Args, values...)
 						break
 					}
+				} else {
+					// unknown token with no trailing destination
+					results.Ignored = append(results.Ignored, arg)
 				}
 			}
 		}
